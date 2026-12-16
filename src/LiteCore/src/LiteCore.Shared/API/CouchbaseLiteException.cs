@@ -21,8 +21,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.Linq;
 using System.Net;
 
 using JetBrains.Annotations;
@@ -481,7 +479,7 @@ public enum CouchbaseLiteErrorType
 /// </summary>
 public abstract class CouchbaseException : Exception
 {
-    private static readonly IReadOnlyList<int> _BugReportErrors = new List<int>
+    private static readonly HashSet<int> BugReportErrors = new()
     {
         (int)C4ErrorCode.AssertionFailed,
         (int)C4ErrorCode.UnsupportedEncryption,
@@ -509,17 +507,17 @@ public abstract class CouchbaseException : Exception
     /// </summary>
     internal bool MessageIsFromLiteCore { get; private set; }
 
-    internal CouchbaseException(C4Error err) : this(err, GetMessage(err))
+    private protected CouchbaseException(C4Error err) : this(err, GetMessage(err))
     {
         MessageIsFromLiteCore = true;
     }
 
-    internal CouchbaseException(C4Error err, string message)
+    private protected CouchbaseException(C4Error err, string message)
         : this(err, message, null)
     {
     }
 
-    internal CouchbaseException(C4Error err, string message, Exception? innerException) : base(message, innerException)
+    private protected CouchbaseException(C4Error err, string message, Exception? innerException) : base(message, innerException)
     {
         LiteCoreError = err;
         Error = MapError(err);
@@ -548,7 +546,7 @@ public abstract class CouchbaseException : Exception
             }
         }
 
-        Debug.Assert(false, "Panic!  No suitable error message found");
+        System.Diagnostics.Debug.Assert(false, "Panic!  No suitable error message found");
         return "";
     }
 
@@ -587,7 +585,7 @@ public abstract class CouchbaseException : Exception
 
     private static string? VisitBugReportList(C4Error err)
     {
-        if (err.domain == C4ErrorDomain.LiteCoreDomain && _BugReportErrors.Contains(err.code)) {
+        if (err.domain == C4ErrorDomain.LiteCoreDomain && BugReportErrors.Contains(err.code)) {
             return
                 $"CouchbaseLiteException ({err.domain} / {err.code}): {Native.c4error_getMessage(err)}.  Please file a bug report at https://github.com/couchbase/couchbase-lite-net/";
         }
