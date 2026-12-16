@@ -23,6 +23,10 @@ using System.Threading;
 
 using Couchbase.Lite.Logging;
 
+#if !NET8_0_OR_GREATER
+using Couchbase.Lite.Util;
+#endif
+
 namespace Couchbase.Lite.Internal.Logging;
 
 internal sealed class DomainLogger
