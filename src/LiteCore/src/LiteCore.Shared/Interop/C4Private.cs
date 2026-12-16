@@ -24,4 +24,8 @@ internal static class NativePrivate
 {
     [DllImport(Constants.DllName, CallingConvention = CallingConvention.Cdecl)]
     public static extern void c4log_warnOnErrors(bool warn);
+
+    // C4LogTagFlags (uint8_t): kC4LogTagUserData = 0x01
+    [DllImport(Constants.DllName, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void c4log_setTagging(byte flags);
 }

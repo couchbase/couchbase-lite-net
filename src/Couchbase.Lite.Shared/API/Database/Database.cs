@@ -668,14 +668,14 @@ public sealed unsafe partial class Database : IDisposable
         var err = new C4Error();
         if (C4db == null) {
             WriteLog.To.Sync.W(Tag, "Failed saving Cookie '{0}=***' for {1} (closed db).", CookieName(cookie),
-                new SecureLogString(uri.Host, LogMessageSensitivity.SystemData));
+                new SecureLogString(uri.Host, LogMessageSensitivity.MetaData));
             return cookieSaved;
         }
 
         cookieSaved = NativeSafe.c4db_setCookie(C4db, cookie, uri.Host, pathStr, acceptParentDomain, &err);
         if(err.code > 0) {
             WriteLog.To.Sync.W(Tag, "{0}/{1} Failed saving Cookie '{2}=***' for {3}.", err.domain, err.code,
-                CookieName(cookie), new SecureLogString(uri.Host, LogMessageSensitivity.SystemData));
+                CookieName(cookie), new SecureLogString(uri.Host, LogMessageSensitivity.MetaData));
         }
 
         return cookieSaved;

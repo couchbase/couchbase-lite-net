@@ -138,7 +138,8 @@ internal sealed class DomainLogger
             ? $"{Thread.CurrentThread.Name} ({Environment.CurrentManagedThreadId})"
             : Environment.CurrentManagedThreadId.ToString();
 
-        return $"({tag}) [{threadId}] {message}: {e}";
+        // The exception message can contain anything, including user data
+        return $"({tag}) [{threadId}] {message}: {new SecureLogString(e, LogMessageSensitivity.UserData)}";
     }
 
     private void SendToLoggers(LogLevel level, string msg)
@@ -153,9 +154,9 @@ internal sealed class DomainLogger
             var logType = fileSucceeded
                 ? LogSinks.Custom?.GetType()?.Name
                 : "log file";
-            // The exception may contain the log directory path, so tag it
+            // The exception text can contain anything, including the log directory path
             var errMsg = FormatMessage("FILELOG",
-                $"Error writing to {logType}: {new SecureLogString(e, LogMessageSensitivity.SystemData)}");
+                $"Error writing to {logType}: {new SecureLogString(e, LogMessageSensitivity.UserData)}");
             LogSinks.Console?.Log(LogLevel.Error, LogDomain.None, errMsg);
             if (!fileSucceeded) {
                 LogSinks.Console?.Log(LogLevel.Error, LogDomain.None, errMsg);

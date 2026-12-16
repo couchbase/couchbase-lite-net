@@ -16,6 +16,7 @@
 //  limitations under the License.
 // 
 
+using Couchbase.Lite.Logging;
 using Couchbase.Lite.Support;
 using LiteCore;
 using LiteCore.Interop;
@@ -204,5 +205,5 @@ public sealed unsafe class Scope
     }
 
     /// <inheritdoc />
-    public override string ToString() => $"SCOPE[{Name}]";
+    public override string ToString() => $"SCOPE[{new SecureLogString(Name, LogMessageSensitivity.MetaData)}]";
 }

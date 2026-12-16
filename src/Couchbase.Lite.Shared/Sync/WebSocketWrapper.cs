@@ -397,8 +397,9 @@ internal sealed class WebSocketWrapper
         ResetConnections();
 
         WriteLog.To.Sync.I(Tag, "WebSocket CLOSED WITH STATUS {0} \"{1}\"", closeCode,
-            new SecureLogString(reason ?? String.Empty, LogMessageSensitivity.SystemData));
-        var c4Err = Native.c4error_make(C4ErrorDomain.WebSocketDomain, (int) closeCode, reason);
+            new SecureLogString(reason ?? String.Empty, LogMessageSensitivity.UserData));
+        var c4Err = Native.c4error_make(C4ErrorDomain.WebSocketDomain, (int) closeCode,
+            reason == null ? null : SecureLogItem.TagUserData(reason));
         _c4Queue.DispatchAsync(() =>
         {
             if (_closed) {
@@ -416,7 +417,7 @@ internal sealed class WebSocketWrapper
 
         C4Error c4Err;
         if (e != null && !(e is ObjectDisposedException) && !(e.InnerException is ObjectDisposedException)) {
-            WriteLog.To.Sync.I(Tag, "WebSocket CLOSED WITH ERROR: {0}", new SecureLogString(e, LogMessageSensitivity.SystemData));
+            WriteLog.To.Sync.I(Tag, "WebSocket CLOSED WITH ERROR: {0}", new SecureLogString(e, LogMessageSensitivity.UserData));
             Status.ConvertNetworkError(e, &c4Err);
         } else {
             WriteLog.To.Sync.I(Tag, "WebSocket CLOSED");
@@ -457,7 +458,7 @@ internal sealed class WebSocketWrapper
             ReceivedHttpResponse(parser);
         } catch (Exception e) {
             WriteLog.To.Sync.I(Tag, "Error reading HTTP response of websocket handshake: {0}",
-                new SecureLogString(e, LogMessageSensitivity.SystemData));
+                new SecureLogString(e, LogMessageSensitivity.UserData));
             DidClose(e);
         }
     }
@@ -787,7 +788,7 @@ internal sealed class WebSocketWrapper
     {
         // STEP 3: Create the WebSocket Upgrade HTTP request
         WriteLog.To.Sync.I(Tag, "WebSocket connecting to {0}",
-            new SecureLogString($"{_logic.UrlRequest.Host}:{_logic.UrlRequest.Port}", LogMessageSensitivity.SystemData));
+            new SecureLogString($"{_logic.UrlRequest.Host}:{_logic.UrlRequest.Port}", LogMessageSensitivity.MetaData));
         var rng = RandomNumberGenerator.Create() ?? throw new RuntimeException("Failed to create RandomNumberGenerator");
         var nonceBytes = new byte[16];
         rng.GetBytes(nonceBytes);
@@ -921,7 +922,7 @@ internal sealed class WebSocketWrapper
                         
                         WriteLog.To.Sync.V(Tag, "Error {0} ({1}) for certificate:{2}{3}", status.Status,
                             status.StatusInformation, Environment.NewLine,
-                            new SecureLogString(element.Certificate, LogMessageSensitivity.SystemData));
+                            new SecureLogString(element.Certificate, LogMessageSensitivity.MetaData));
                         if (status.Status != X509ChainStatusFlags.UntrustedRoot) {
                             continue;
                         }

@@ -17,6 +17,7 @@
 //
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
@@ -27,21 +28,36 @@ namespace Couchbase.Lite.Logging;
 internal enum LogMessageSensitivity
 {
     SystemData = 1,
-    UserData
+    UserData,
+    MetaData
 }
 
 internal abstract class SecureLogItem(LogMessageSensitivity sensitivity)
 {
     private const int CharLimit = 100;
 
+    private static bool ShouldTag(LogMessageSensitivity sensitivity) =>
+#if COUCHBASE_ENTERPRISE
+        sensitivity == LogMessageSensitivity.UserData && LogSinks.Tagging.HasFlag(LogTag.UserData);
+#else
+        false;
+#endif
+
+    protected bool IsTagged => ShouldTag(sensitivity);
+
+    protected string Wrap(string input) => IsTagged ? $"<ud>{input}</ud>" : input;
+
+    /// <summary>
+    /// Tags text as user data (if tagging is on) without truncating it, for text that is handed to
+    /// LiteCore (e.g. in an error), where it will be logged without passing through here again
+    /// </summary>
+    internal static string TagUserData(string input) =>
+        ShouldTag(LogMessageSensitivity.UserData) ? $"<ud>{input}</ud>" : input;
+
     protected string Process(string input, bool truncate = true)
     {
         var retVal = truncate && input.Length > CharLimit ? $"{new string([.. input.Take(CharLimit)])}..." : input;
-        return sensitivity switch {
-            LogMessageSensitivity.SystemData => $"<sd>{retVal}</sd>",
-            LogMessageSensitivity.UserData => $"<ud>{retVal}</ud>",
-            _ => throw new ArgumentOutOfRangeException()
-        };
+        return Wrap(retVal);
     }
 }
 
@@ -58,9 +74,7 @@ internal sealed class SecureLogString : SecureLogItem
                 if (_bytes != null) {
                     field = Process(Encoding.UTF8.GetString(_bytes));
                 } else if (_exception != null) {
-                    // Exceptions are never truncated so that the full message and stack
-                    // trace remain available wherever the logs are not redacted
-                    field = Process(_exception.ToString(), false);
+                    field = FormatException(_exception);
                 } else if (_obj != null) {
                     field = Process(_obj.ToString() ?? "(null)");
                 } else {
@@ -93,6 +107,41 @@ internal sealed class SecureLogString : SecureLogItem
     }
 
     public override string ToString() => String;
+
+    // Exceptions are never truncated.  When tagging, only the messages are tagged, since they can contain
+    // anything (except those built from LiteCore's own text, which LiteCore has already tagged).  The types,
+    // error codes and stack traces carry no user data and stay readable in redacted logs
+    private string FormatException(Exception e)
+    {
+        if (!IsTagged) {
+            return e.ToString();
+        }
+
+        var sb = new StringBuilder();
+        AppendException(e, sb);
+        return sb.ToString();
+    }
+
+    private void AppendException(Exception e, StringBuilder sb)
+    {
+        var message = e is CouchbaseException { MessageIsFromLiteCore: true } ? e.Message : Wrap(e.Message);
+        sb.Append(e.GetType().FullName).Append(": ").Append(message);
+        if (e is CouchbaseException cbe) {
+            sb.Append($" [{cbe.Domain}/{cbe.Error}]");
+        }
+
+        IEnumerable<Exception> inners = e is AggregateException ae
+            ? ae.InnerExceptions
+            : e.InnerException != null ? [e.InnerException] : [];
+        foreach (var inner in inners) {
+            sb.Append(" ---> ");
+            AppendException(inner, sb);
+        }
+
+        if (e.StackTrace != null) {
+            sb.AppendLine().Append(e.StackTrace);
+        }
+    }
 }
 
 internal sealed class SecureLogJsonString(object input, LogMessageSensitivity sensitivityLevel) : SecureLogItem(sensitivityLevel)

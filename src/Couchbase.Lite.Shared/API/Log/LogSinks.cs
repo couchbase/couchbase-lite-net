@@ -40,6 +40,10 @@ public static class LogSinks
     private static LogLevel PreviousOverallLogLevel = LogLevel.Warning;
     private static LogLevel PreviousPlatformSideLogLevel = LogLevel.Warning;
 
+#if COUCHBASE_ENTERPRISE
+    private static volatile LogTag BackingTagging = LogTag.UserData;
+#endif
+
     internal static readonly Dictionary<LogDomain, IntPtr> DomainObjects = new();
 
     static LogSinks()
@@ -93,6 +97,38 @@ public static class LogSinks
             SetPlatformSideLogLevel(PlatformSideLogLevel);
         }
     }
+
+#if COUCHBASE_ENTERPRISE
+    /// <summary>
+    /// Gets or sets the categories of data that Couchbase Lite tags in its log messages.
+    /// </summary>
+    /// <remarks>
+    /// Each value in a log message belongs to one category.  If its category is set here, the value is
+    /// wrapped in that category's tags.  Otherwise, it is written without tags.  Log collection uses the
+    /// tags to redact the values, so values written while their category isn't tagged cannot be redacted
+    /// later.  Set to <see cref="LogTag.None"/> to turn tagging off.  The tags are written to every log sink.
+    /// The default is <see cref="LogTag.UserData"/>.  A change applies to messages written after it is made;
+    /// messages already written (including those in log files) are not changed.  The setting is not
+    /// persisted, so it should be set at app startup before opening any database.  Enterprise Edition only.
+    /// </remarks>
+    public static LogTag Tagging
+    {
+        get => BackingTagging;
+        set {
+            var old = BackingTagging;
+            BackingTagging = value;
+            try {
+                NativePrivate.c4log_setTagging((byte)value);
+            } catch (EntryPointNotFoundException) {
+                WriteLog.To.Database.W("Logging", "Unable to update LiteCore log tagging; messages written by LiteCore will not follow LogSinks.Tagging.");
+            }
+
+            if (old.HasFlag(LogTag.UserData) && !value.HasFlag(LogTag.UserData)) {
+                WriteLog.To.Database.W("Logging", "User data tagging is now disabled.  User data in messages written from now on cannot be redacted.");
+            }
+        }
+    }
+#endif
 
     private static LogLevel OverallLogLevel
     {

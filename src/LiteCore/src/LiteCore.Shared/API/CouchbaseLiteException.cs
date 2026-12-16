@@ -511,13 +511,18 @@ public abstract class CouchbaseException : Exception
         
     internal C4Error LiteCoreError { get; }
 
+    /// <summary>
+    /// Gets whether the message was built from LiteCore's error text, which is already tagged
+    /// </summary>
+    internal bool MessageIsFromLiteCore { get; private set; }
+
         #endregion
 
         #region Constructors
 
     internal CouchbaseException(C4Error err) : this(err, GetMessage(err))
     {
-           
+        MessageIsFromLiteCore = true;
     }
 
     internal CouchbaseException(C4Error err, string message) 

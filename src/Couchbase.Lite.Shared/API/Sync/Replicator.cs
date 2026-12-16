@@ -667,7 +667,8 @@ public sealed unsafe class Replicator
 
                 if (replication.Error != null) {
                     WriteLog.To.Sync.W(Tag, "Conflict resolution of '{0}' failed: {1}",
-                        new SecureLogString(replication.Id, LogMessageSensitivity.UserData), replication.Error);
+                        new SecureLogString(replication.Id, LogMessageSensitivity.UserData),
+                        new SecureLogString(replication.Error, LogMessageSensitivity.UserData));
                 }
 
                 _documentEndedUpdate.Fire(this, new DocumentReplicationEventArgs([replication], false));
@@ -1074,10 +1075,10 @@ public sealed unsafe class Replicator
             sb.Append(">");
         }
 
-        // Only the host, tagged as system data: the full URL may contain a username or query
+        // Only the host, classified as metadata: the full URL may contain a username or query
         // string tokens.  Other endpoint types are responsible for their own ToString.
         var target = Config.Target is URLEndpoint urlEndpoint
-            ? new SecureLogString(urlEndpoint.Url.Host, LogMessageSensitivity.SystemData)
+            ? new SecureLogString(urlEndpoint.Url.Host, LogMessageSensitivity.MetaData)
             : (object)Config.Target;
         return $"{nameof(Replicator)}[{sb} {target}]";
     }

@@ -104,7 +104,7 @@ internal sealed class iOSReachability : IReachability
         using var endpoint = NWEndpoint.Create(Url.Host, Url.Port.ToString());
         if (endpoint == null) {
             WriteLog.To.Sync.E(Tag, "The URL for {0} is not parsable for reachability check",
-                new SecureLogString(Url.Host, LogMessageSensitivity.SystemData));
+                new SecureLogString(Url.Host, LogMessageSensitivity.MetaData));
             return;
         }
         
@@ -123,7 +123,7 @@ internal sealed class iOSReachability : IReachability
             
             if (error != null) {
                 WriteLog.To.Sync.W(Tag, "Connection error to {0}: {1}",
-                    new SecureLogString(Url?.Host ?? "(null)", LogMessageSensitivity.SystemData), error);
+                    new SecureLogString(Url?.Host ?? "(null)", LogMessageSensitivity.MetaData), error);
             }
             
             switch (state) {
