@@ -1,26 +1,27 @@
-// 
+//
 //  Loggers.cs
-// 
+//
 //  Copyright (c) 2024 Couchbase, Inc All rights reserved.
-// 
+//
 //  Licensed under the Apache License, Version 2.0 (the "License");
 //  you may not use this file except in compliance with the License.
 //  You may obtain a copy of the License at
-// 
+//
 //  http://www.apache.org/licenses/LICENSE-2.0
-// 
+//
 //  Unless required by applicable law or agreed to in writing, software
 //  distributed under the License is distributed on an "AS IS" BASIS,
 //  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 //  See the License for the specific language governing permissions and
 //  limitations under the License.
-// 
+//
 
 using Couchbase.Lite.Internal.Logging;
 using LiteCore.Interop;
 using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
+
+using JetBrains.Annotations;
 
 namespace Couchbase.Lite.Logging;
 
@@ -44,18 +45,18 @@ public static class LogSinks
     private static volatile LogTag BackingTagging = LogTag.UserData;
 #endif
 
+    [UsedImplicitly]
     internal static readonly Dictionary<LogDomain, IntPtr> DomainObjects = new();
 
     static LogSinks()
     {
-        Native.c4log_enableFatalExceptionBacktrace();
         SetupDomainObjects();
         SetDomainLevels(LogLevel.Warning);
     }
 
     /// <summary>
-    /// Gets or sets the file logging sink.  This must be set up in order to receive SDK support, as 
-    /// the logs files it generates will be requested.  
+    /// Gets or sets the file logging sink.  This must be set up in order to receive SDK support, as
+    /// the logs files it generates will be requested.
     /// </summary>
     public static FileLogSink? File
     {
@@ -72,7 +73,7 @@ public static class LogSinks
 
     /// <summary>
     /// Gets or sets the console logging sink.  Useful for quick debugging, but expensive
-    /// for production use. 
+    /// for production use.
     /// </summary>
     public static ConsoleLogSink? Console
     {
@@ -86,7 +87,7 @@ public static class LogSinks
 
     /// <summary>
     /// Gets or sets the custom logging sink.  Useful for hooking into an existing logging
-    /// infrastructure that may be set up in an application already. 
+    /// infrastructure that may be set up in an application already.
     /// </summary>
     public static BaseLogSink? Custom
     {

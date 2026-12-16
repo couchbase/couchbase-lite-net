@@ -25,6 +25,8 @@ using System.Diagnostics;
 using System.Linq;
 using System.Net;
 
+using JetBrains.Annotations;
+
 using LiteCore.Interop;
 
 namespace Couchbase.Lite;
@@ -33,12 +35,13 @@ namespace Couchbase.Lite;
 /// This set of error codes applies to <see cref="CouchbaseLiteException" />,
 /// <see cref="CouchbaseNetworkException"/> and <see cref="CouchbaseWebsocketException"/>
 /// </summary>
+[PublicAPI]
 public enum CouchbaseLiteError
 {
     /// <summary>
     /// Internal assertion failure
     /// </summary>
-    AssertionFailed = C4ErrorCode.AssertionFailed,    
+    AssertionFailed = C4ErrorCode.AssertionFailed,
 
     /// <summary>
     /// An unimplemented API call
@@ -457,7 +460,7 @@ public enum CouchbaseLiteErrorType
 
     /// <summary>
     /// A POSIX error code was received during operation.  For Windows this is
-    /// best effort as Win32 API does not set POSIX error codes.
+    /// best-effort as Win32 API does not set POSIX error codes.
     /// </summary>
     POSIX,
 
@@ -478,8 +481,6 @@ public enum CouchbaseLiteErrorType
 /// </summary>
 public abstract class CouchbaseException : Exception
 {
-        #region Constants
-
     private static readonly IReadOnlyList<int> _BugReportErrors = new List<int>
     {
         (int)C4ErrorCode.AssertionFailed,
@@ -488,15 +489,7 @@ public abstract class CouchbaseException : Exception
         (int)C4ErrorCode.UnexpectedError
     };
 
-        #endregion
-
-        #region Variables
-
     private delegate string? ErrorMessageVisitor(C4Error err);
-
-        #endregion
-
-        #region Properties
 
     /// <summary>
     /// Gets the domain of the error that happened (which indicates which subclass
@@ -508,7 +501,7 @@ public abstract class CouchbaseException : Exception
     /// Gets the raw error code as an integer
     /// </summary>
     public int Error { get; }
-        
+
     internal C4Error LiteCoreError { get; }
 
     /// <summary>
@@ -516,20 +509,16 @@ public abstract class CouchbaseException : Exception
     /// </summary>
     internal bool MessageIsFromLiteCore { get; private set; }
 
-        #endregion
-
-        #region Constructors
-
     internal CouchbaseException(C4Error err) : this(err, GetMessage(err))
     {
         MessageIsFromLiteCore = true;
     }
 
-    internal CouchbaseException(C4Error err, string message) 
+    internal CouchbaseException(C4Error err, string message)
         : this(err, message, null)
     {
     }
-        
+
     internal CouchbaseException(C4Error err, string message, Exception? innerException) : base(message, innerException)
     {
         LiteCoreError = err;
@@ -537,29 +526,18 @@ public abstract class CouchbaseException : Exception
         Domain = MapDomain(err);
     }
 
-        #endregion
-
     internal static CouchbaseException Create(C4Error err)
     {
-        switch (err.domain) {
-            case C4ErrorDomain.FleeceDomain:
-                return new CouchbaseFleeceException(err);
-            case C4ErrorDomain.LiteCoreDomain:
-                return new CouchbaseLiteException(err);
-            case C4ErrorDomain.NetworkDomain:
-                return new CouchbaseNetworkException(err);
-            case C4ErrorDomain.POSIXDomain:
-                return new CouchbasePosixException(err);
-            case C4ErrorDomain.SQLiteDomain:
-                return new CouchbaseSQLiteException(err);
-            case C4ErrorDomain.WebSocketDomain:
-                return new CouchbaseWebsocketException(err);
-            default:
-                return new CouchbaseLiteException(C4ErrorCode.UnexpectedError);
-        }
+        return err.domain switch {
+            C4ErrorDomain.FleeceDomain => new CouchbaseFleeceException(err),
+            C4ErrorDomain.LiteCoreDomain => new CouchbaseLiteException(err),
+            C4ErrorDomain.NetworkDomain => new CouchbaseNetworkException(err),
+            C4ErrorDomain.POSIXDomain => new CouchbasePosixException(err),
+            C4ErrorDomain.SQLiteDomain => new CouchbaseSQLiteException(err),
+            C4ErrorDomain.WebSocketDomain => new CouchbaseWebsocketException(err),
+            _ => new CouchbaseLiteException(C4ErrorCode.UnexpectedError)
+        };
     }
-
-        #region Private Methods
 
     private static string GetMessage(C4Error err)
     {
@@ -617,19 +595,12 @@ public abstract class CouchbaseException : Exception
         return null;
     }
 
-    private static string? VisitCantUpgrade(C4Error err)
-    {
-        if (err.domain == C4ErrorDomain.LiteCoreDomain && err.code == (int) C4ErrorCode.CantUpgradeDatabase) {
-            return
-                $"CouchbaseLiteException ({err.domain} / {err.code}): {Native.c4error_getMessage(err)}.  If the previous database version was a version produced by a production version of Couchbase Lite, then please file a bug report at https://github.com/couchbase/couchbase-lite-net/";
-        }
-
-        return null;
-    }
+    private static string? VisitCantUpgrade(C4Error err) =>
+        err is { domain: C4ErrorDomain.LiteCoreDomain, code: (int) C4ErrorCode.CantUpgradeDatabase }
+            ? $"CouchbaseLiteException ({err.domain} / {err.code}): {Native.c4error_getMessage(err)}.  If the previous database version was a version produced by a production version of Couchbase Lite, then please file a bug report at https://github.com/couchbase/couchbase-lite-net/"
+            : null;
 
     private static string VisitDefault(C4Error err) => $"CouchbaseLiteException ({err.domain} / {err.code}): {Native.c4error_getMessage(err)}.";
-
-        #endregion
 }
 
 /// <summary>
@@ -639,38 +610,31 @@ public abstract class CouchbaseException : Exception
 /// </summary>
 public sealed class CouchbaseLiteException : CouchbaseException
 {
-        #region Properties
-
     /// <summary>
     /// Gets the error code as a <see cref="CouchbaseLiteError"/>
     /// </summary>
+    [PublicAPI]
     public new CouchbaseLiteError Error => (CouchbaseLiteError) base.Error;
-
-        #endregion
-
-        #region Constructors
 
     internal CouchbaseLiteException(C4Error err) : base(err)
     {
 
     }
 
-    internal CouchbaseLiteException(C4ErrorCode errCode) : base(new C4Error(errCode))
+    internal CouchbaseLiteException(C4ErrorCode errCode) : base(new(errCode))
     {
 
     }
 
-    internal CouchbaseLiteException(C4ErrorCode errCode, string message) : base(new C4Error(errCode), message)
+    internal CouchbaseLiteException(C4ErrorCode errCode, string message) : base(new(errCode), message)
     {
 
     }
 
-    internal CouchbaseLiteException(C4ErrorCode errCode, string message, Exception innerException) : base(new C4Error(errCode), message, innerException)
+    internal CouchbaseLiteException(C4ErrorCode errCode, string message, Exception innerException) : base(new(errCode), message, innerException)
     {
 
     }
-
-        #endregion
 }
 
 /// <summary>
@@ -681,24 +645,15 @@ public sealed class CouchbaseLiteException : CouchbaseException
 /// </summary>
 public sealed class CouchbaseFleeceException : CouchbaseException
 {
-        #region Constructors
-
     internal CouchbaseFleeceException(C4Error err) : base(err)
     {
 
     }
 
-    internal CouchbaseFleeceException(FLError errCode) : base(new C4Error(errCode))
+    internal CouchbaseFleeceException(FLError errCode) : base(new(errCode))
     {
 
     }
-
-    internal CouchbaseFleeceException(FLError errCode, string message) : base(new C4Error(errCode), message)
-    {
-
-    }
-
-        #endregion
 }
 
 /// <summary>
@@ -707,68 +662,34 @@ public sealed class CouchbaseFleeceException : CouchbaseException
 /// </summary>
 public sealed class CouchbaseSQLiteException : CouchbaseException
 {
-        #region Properties
-
     /// <summary>
     /// Gets the error as a <see cref="SQLiteStatus"/>
     /// </summary>
+    [PublicAPI]
     public SQLiteStatus BaseError => (SQLiteStatus) (Error & 0xFF);
-
-        #endregion
-
-        #region Constructors
 
     internal CouchbaseSQLiteException(C4Error err) : base(err)
     {
 
     }
-
-    internal CouchbaseSQLiteException(int errCode) : base(new C4Error(C4ErrorDomain.SQLiteDomain, errCode))
-    {
-
-    }
-
-    internal CouchbaseSQLiteException(int errCode, string message) : base(new C4Error(C4ErrorDomain.SQLiteDomain, errCode), message)
-    {
-
-    }
-
-        #endregion
 }
 
 /// <summary>
-/// An exception that is thrown when there is an abnormal websocket condition detected.
+/// An exception that is thrown when there is an abnormal WebSocket condition detected.
 /// This exception has a domain of <see cref="CouchbaseLiteErrorType.CouchbaseLite"/>.
 /// </summary>
 public sealed class CouchbaseWebsocketException : CouchbaseException
 {
-        #region Properties
-
     /// <summary>
     /// Gets the error as a <see cref="CouchbaseLiteError"/>
     /// </summary>
+    [PublicAPI]
     public new CouchbaseLiteError Error => (CouchbaseLiteError) base.Error;
-
-        #endregion
-
-        #region Constructors
 
     internal CouchbaseWebsocketException(C4Error err) : base(err)
     {
 
     }
-
-    internal CouchbaseWebsocketException(int errCode) : base(new C4Error(C4ErrorDomain.WebSocketDomain, errCode))
-    {
-
-    }
-
-    internal CouchbaseWebsocketException(int errCode, string message) : base(new C4Error(C4ErrorDomain.WebSocketDomain, errCode), message)
-    {
-
-    }
-
-        #endregion
 }
 
 /// <summary>
@@ -777,18 +698,13 @@ public sealed class CouchbaseWebsocketException : CouchbaseException
 /// </summary>
 public sealed class CouchbaseNetworkException : CouchbaseException
 {
-        #region Properties
-
     /// <summary>
     /// Gets the error as a <see cref="CouchbaseLiteError"/>
     /// </summary>
+    [PublicAPI]
     public new CouchbaseLiteError Error => (CouchbaseLiteError) base.Error;
 
-        #endregion
-
-        #region Constructors
-
-    internal CouchbaseNetworkException(HttpStatusCode httpCode) : base(new C4Error(C4ErrorDomain.WebSocketDomain, (int)httpCode))
+    internal CouchbaseNetworkException(HttpStatusCode httpCode) : base(new(C4ErrorDomain.WebSocketDomain, (int)httpCode))
     {
 
     }
@@ -798,43 +714,27 @@ public sealed class CouchbaseNetworkException : CouchbaseException
 
     }
 
-    internal CouchbaseNetworkException(C4NetworkErrorCode errCode) : base(new C4Error(errCode))
+    internal CouchbaseNetworkException(C4NetworkErrorCode errCode) : base(new(errCode))
     {
 
     }
 
-    internal CouchbaseNetworkException(C4NetworkErrorCode errCode, string message) : base(new C4Error(errCode), message)
+    internal CouchbaseNetworkException(C4NetworkErrorCode errCode, string message) : base(new(errCode), message)
     {
 
     }
-
-        #endregion
 }
 
 /// <summary>
 /// An exception that is thrown when a POSIX error code is received during operation.
-/// This exception has a domain of <see cref="CouchbaseLiteErrorType.POSIX"/>.  
+/// This exception has a domain of <see cref="CouchbaseLiteErrorType.POSIX"/>.
 /// This exception type is now largely unused as the common ones have been mapped
 /// to the appropriate <see cref="CouchbaseNetworkException"/>
 /// </summary>
 public sealed class CouchbasePosixException : CouchbaseException
 {
-        #region Constructors
-
     internal CouchbasePosixException(C4Error err) : base(err)
     {
 
     }
-
-    internal CouchbasePosixException(int errCode) : base(new C4Error(C4ErrorDomain.POSIXDomain, errCode))
-    {
-
-    }
-
-    internal CouchbasePosixException(int errCode, string message) : base(new C4Error(C4ErrorDomain.POSIXDomain, errCode), message)
-    {
-
-    }
-
-        #endregion
 }

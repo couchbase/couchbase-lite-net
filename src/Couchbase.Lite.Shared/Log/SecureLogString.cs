@@ -21,8 +21,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-using Couchbase.Lite.Internal.Serialization;
-
 namespace Couchbase.Lite.Logging;
 
 internal enum LogMessageSensitivity
@@ -36,6 +34,8 @@ internal abstract class SecureLogItem(LogMessageSensitivity sensitivity)
 {
     private const int CharLimit = 100;
 
+    // Only user data is tagged in this version, only by Enterprise Edition and only when enabled.
+    // System data and metadata are never tagged
     private static bool ShouldTag(LogMessageSensitivity sensitivity) =>
 #if COUCHBASE_ENTERPRISE
         sensitivity == LogMessageSensitivity.UserData && LogSinks.Tagging.HasFlag(LogTag.UserData);
@@ -63,23 +63,22 @@ internal abstract class SecureLogItem(LogMessageSensitivity sensitivity)
 
 internal sealed class SecureLogString : SecureLogItem
 {
-    private readonly byte[]? _bytes;
     private readonly object? _obj;
     private readonly Exception? _exception;
 
     private string String
     {
         get {
-            if (field == null) {
-                if (_bytes != null) {
-                    field = Process(Encoding.UTF8.GetString(_bytes));
-                } else if (_exception != null) {
-                    field = FormatException(_exception);
-                } else if (_obj != null) {
-                    field = Process(_obj.ToString() ?? "(null)");
-                } else {
-                    throw new InvalidOperationException("No value provided in SecureLogString");
-                }
+            if (field != null) {
+                return field;
+            }
+
+            if (_exception != null) {
+                field = FormatException(_exception);
+            } else if (_obj != null) {
+                field = Process(_obj.ToString() ?? "(null)");
+            } else {
+                throw new InvalidOperationException("No value provided in SecureLogString");
             }
 
             return field;
@@ -89,11 +88,6 @@ internal sealed class SecureLogString : SecureLogItem
     public SecureLogString(string str, LogMessageSensitivity sensitivityLevel) : base(sensitivityLevel)
     {
         String = Process(str);
-    }
-
-    public SecureLogString(byte[] utf8Bytes, LogMessageSensitivity sensitivityLevel) : base(sensitivityLevel)
-    {
-        _bytes = utf8Bytes;
     }
 
     public SecureLogString(Exception exception, LogMessageSensitivity sensitivityLevel) : base(sensitivityLevel)
@@ -142,19 +136,4 @@ internal sealed class SecureLogString : SecureLogItem
             sb.AppendLine().Append(e.StackTrace);
         }
     }
-}
-
-internal sealed class SecureLogJsonString(object input, LogMessageSensitivity sensitivityLevel) : SecureLogItem(sensitivityLevel)
-{
-    private readonly object? _object = input;
-
-    private string String
-    {
-        get {
-            field ??= Process(CouchbaseJson.SerializeLenient(_object));
-            return field;
-        }
-    }
-
-    public override string ToString() => String;
 }

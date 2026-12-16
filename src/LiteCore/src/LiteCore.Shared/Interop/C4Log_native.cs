@@ -48,9 +48,6 @@ namespace LiteCore.Interop
         [DllImport(Constants.DllName, CallingConvention = CallingConvention.Cdecl)]
         public static extern void c4log_setLevel(C4LogDomain* c4Domain, C4LogLevel level);
 
-        [DllImport(Constants.DllName, CallingConvention = CallingConvention.Cdecl)]
-        public static extern void c4log_enableFatalExceptionBacktrace();
-
 #if NET8_0_OR_GREATER
         [LibraryImport(Constants.DllName, StringMarshallingCustomType = typeof(FLSliceMarshaller))]
         public static partial void c4slog(C4LogDomain* domain, C4LogLevel level, string? msg);
