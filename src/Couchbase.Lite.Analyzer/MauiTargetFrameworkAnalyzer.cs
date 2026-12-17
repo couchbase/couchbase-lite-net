@@ -28,7 +28,7 @@ namespace Couchbase.Lite.Analyzer;
 public sealed class MauiTargetFrameworkAnalyzer : DiagnosticAnalyzer
 {
     public const string DiagnosticId = "CBL0001";
-    private const int MauiTarget = 10;
+    private const int MauiTarget = 11;
 
     private static readonly DiagnosticDescriptor Rule = new(
         id: DiagnosticId,
