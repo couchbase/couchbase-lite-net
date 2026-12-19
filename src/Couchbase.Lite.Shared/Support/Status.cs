@@ -23,6 +23,7 @@ using System.Linq;
 using System.Net.Sockets;
 
 using Couchbase.Lite.Internal.Logging;
+using Couchbase.Lite.Logging;
 using Couchbase.Lite.Sync;
 
 using LiteCore.Interop;
@@ -37,11 +38,13 @@ internal static class Status
     {
         var c4Err = new C4Error(C4ErrorDomain.LiteCoreDomain, (int)C4ErrorCode.UnexpectedError);
         var message = default(string);
+        var messageFromLiteCore = false;
         foreach (var inner in FlattenedExceptions(e)) {
             if (c4Err.code != (int)C4ErrorCode.UnexpectedError || c4Err.domain != C4ErrorDomain.LiteCoreDomain) {
                 break;
             }
 
+            var previousMessage = message;
             switch (inner) {
                 case CouchbaseException ce:
                     c4Err = ce.LiteCoreError;
@@ -142,6 +145,11 @@ internal static class Status
 #endif
                     break;
             }
+
+            // A later (outer) exception can replace the message, so its provenance has to follow it
+            if (!ReferenceEquals(message, previousMessage)) {
+                messageFromLiteCore = inner is CouchbaseException { MessageIsFromLiteCore: true };
+            }
         }
 
         if (c4Err is { code: (int) C4ErrorCode.UnexpectedError, domain: C4ErrorDomain.LiteCoreDomain }) {
@@ -152,7 +160,13 @@ internal static class Status
         }
 
         // Use the message of the top-level exception because it will print out nested ones too
-        *outError = Native.c4error_make(c4Err.domain, c4Err.code, message ?? e.Message);
+        // The message is going into LiteCore, so tag it here unless it is LiteCore's own text
+        var finalMessage = message ?? e.Message;
+        if (!messageFromLiteCore) {
+            finalMessage = SecureLogItem.TagUserData(finalMessage);
+        }
+
+        *outError = Native.c4error_make(c4Err.domain, c4Err.code, finalMessage);
     }
 
     private static IEnumerable<Exception> FlattenedExceptions(Exception top)

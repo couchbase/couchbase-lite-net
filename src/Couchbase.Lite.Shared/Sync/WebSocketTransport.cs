@@ -71,7 +71,7 @@ internal static unsafe class WebSocketTransport
     }
 
     private static void DoError(C4Socket* socket, Exception e) => 
-        WriteLog.To.Sync.E(Tag, "Websocket Error: {0}", new SecureLogString(e, LogMessageSensitivity.SystemData));
+        WriteLog.To.Sync.E(Tag, "Websocket Error: {0}", new SecureLogString(e, LogMessageSensitivity.UserData));
 
     private static void DoOpen(C4Socket* socket, C4Address* address, FLSlice options, void* context)
     {

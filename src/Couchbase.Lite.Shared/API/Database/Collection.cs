@@ -875,7 +875,8 @@ public sealed unsafe class Collection : IChangeObservable<CollectionChangedEvent
                 return NativeSafe.c4index_isTrained(index, err);
             }
             
-            WriteLog.To.Query.W(Tag, "Index {0} does not exist, returning false for IsIndexTrained", name);
+            WriteLog.To.Query.W(Tag, "Index {0} does not exist, returning false for IsIndexTrained",
+                new SecureLogString(name, LogMessageSensitivity.MetaData));
             return false;
         });
     }
@@ -977,7 +978,8 @@ public sealed unsafe class Collection : IChangeObservable<CollectionChangedEvent
     }
 
     /// <inheritdoc />
-    public override string ToString() => $"COLLECTION[{Name}] of SCOPE[{Scope.Name}]";
+    public override string ToString() =>
+        $"COLLECTION[{new SecureLogString(Name, LogMessageSensitivity.MetaData)}] of SCOPE[{new SecureLogString(Scope.Name, LogMessageSensitivity.MetaData)}]";
     /// <summary>
     /// Performs application-defined tasks associated with freeing, releasing, or resetting unmanaged resources.
     /// </summary>

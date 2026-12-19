@@ -33,91 +33,43 @@ internal sealed class DomainLogger
 {
     public LogDomain Domain { get; }
 
-    public string Subdomain { get; }
-
-    internal DomainLogger(string? domainStr, LogDomain domain)
+    internal DomainLogger(LogDomain domain)
     {
-        Subdomain = domainStr ?? "Default";
         Domain = domain;
     }
 
     [Conditional("DEBUG")]
-    internal void D(string tag, string msg)
-    {
-        SendToLoggers(LogLevel.Debug, FormatMessage(tag, msg));
-    }
+    internal void D(string tag, string msg) => SendToLoggers(LogLevel.Debug, FormatMessage(tag, msg));
 
     [Conditional("DEBUG")]
-    internal void D(string tag, string msg, Exception tr)
-    {
-        SendToLoggers(LogLevel.Debug, FormatMessage(tag, msg, tr));
-    }
+    internal void D(string tag, string msg, Exception tr) => SendToLoggers(LogLevel.Debug, FormatMessage(tag, msg, tr));
 
     [Conditional("DEBUG")]
-    internal void D(string tag, string format, params object?[] args)
-    {
-        SendToLoggers(LogLevel.Debug, String.Format(FormatMessage(tag, format), args));
-    }
+    internal void D(string tag, string format, params object?[] args) => SendToLoggers(LogLevel.Debug, String.Format(FormatMessage(tag, format), args));
 
-    internal void E(string tag, string msg)
-    {
-        SendToLoggers(LogLevel.Error, FormatMessage(tag, msg));
-    }
+    internal void E(string tag, string msg) => SendToLoggers(LogLevel.Error, FormatMessage(tag, msg));
 
-    internal void E(string tag, string msg, Exception tr)
-    {
-        SendToLoggers(LogLevel.Error, FormatMessage(tag, msg, tr));
-    }
+    internal void E(string tag, string msg, Exception tr) => SendToLoggers(LogLevel.Error, FormatMessage(tag, msg, tr));
 
-    internal void E(string tag, string format, params object?[] args)
-    {
-        SendToLoggers(LogLevel.Error, String.Format(FormatMessage(tag, format), args));
-    }
+    internal void E(string tag, string format, params object?[] args) => SendToLoggers(LogLevel.Error, String.Format(FormatMessage(tag, format), args));
 
-    internal void I(string tag, string msg)
-    {
-        SendToLoggers(LogLevel.Info, FormatMessage(tag, msg));
-    }
+    internal void I(string tag, string msg) => SendToLoggers(LogLevel.Info, FormatMessage(tag, msg));
 
-    internal void I(string tag, string msg, Exception tr)
-    {
-        SendToLoggers(LogLevel.Info, FormatMessage(tag, msg, tr));
-    }
+    internal void I(string tag, string msg, Exception tr) => SendToLoggers(LogLevel.Info, FormatMessage(tag, msg, tr));
 
-    internal void I(string tag, string format, params object?[] args)
-    {
-        SendToLoggers(LogLevel.Info, String.Format(FormatMessage(tag, format), args));
-    }
+    internal void I(string tag, string format, params object?[] args) => SendToLoggers(LogLevel.Info, String.Format(FormatMessage(tag, format), args));
 
-    internal void V(string tag, string msg)
-    {
-        SendToLoggers(LogLevel.Verbose, FormatMessage(tag, msg));
-    }
+    internal void V(string tag, string msg) => SendToLoggers(LogLevel.Verbose, FormatMessage(tag, msg));
 
-    internal void V(string tag, string msg, Exception tr)
-    {
-        SendToLoggers(LogLevel.Verbose, FormatMessage(tag, msg, tr));
-    }
+    internal void V(string tag, string msg, Exception tr) => SendToLoggers(LogLevel.Verbose, FormatMessage(tag, msg, tr));
 
-    internal void V(string tag, string format, params object?[] args)
-    {
-        SendToLoggers(LogLevel.Verbose, String.Format(FormatMessage(tag, format), args));
-    }
+    internal void V(string tag, string format, params object?[] args) => SendToLoggers(LogLevel.Verbose, String.Format(FormatMessage(tag, format), args));
 
-    internal void W(string tag, string msg)
-    {
-        SendToLoggers(LogLevel.Warning, FormatMessage(tag, msg));
-    }
+    internal void W(string tag, string msg) => SendToLoggers(LogLevel.Warning, FormatMessage(tag, msg));
 
-    internal void W(string tag, string msg, Exception tr)
-    {
-        SendToLoggers(LogLevel.Warning, FormatMessage(tag, msg, tr));
-    }
+    internal void W(string tag, string msg, Exception tr) => SendToLoggers(LogLevel.Warning, FormatMessage(tag, msg, tr));
 
-    internal void W(string tag, string format, params object?[] args)
-    {
-        SendToLoggers(LogLevel.Warning, String.Format(FormatMessage(tag, format), args));
-    }
+    internal void W(string tag, string format, params object?[] args) => SendToLoggers(LogLevel.Warning, String.Format(FormatMessage(tag, format), args));
 
     private static string FormatMessage(string tag, string message)
     {
@@ -138,7 +90,8 @@ internal sealed class DomainLogger
             ? $"{Thread.CurrentThread.Name} ({Environment.CurrentManagedThreadId})"
             : Environment.CurrentManagedThreadId.ToString();
 
-        return $"({tag}) [{threadId}] {message}: {e}";
+        // The exception message can contain anything, including user data
+        return $"({tag}) [{threadId}] {message}: {new SecureLogString(e, LogMessageSensitivity.UserData)}";
     }
 
     private void SendToLoggers(LogLevel level, string msg)
@@ -151,11 +104,11 @@ internal sealed class DomainLogger
             LogSinks.Custom?.Log(level, Domain, msg);
         } catch (Exception e) {
             var logType = fileSucceeded
-                ? LogSinks.Custom?.GetType()?.Name
+                ? LogSinks.Custom?.GetType().Name
                 : "log file";
-            // The exception may contain the log directory path, so tag it
+            // The exception text can contain anything, including the log directory path
             var errMsg = FormatMessage("FILELOG",
-                $"Error writing to {logType}: {new SecureLogString(e, LogMessageSensitivity.SystemData)}");
+                $"Error writing to {logType}: {new SecureLogString(e, LogMessageSensitivity.UserData)}");
             LogSinks.Console?.Log(LogLevel.Error, LogDomain.None, errMsg);
             if (!fileSucceeded) {
                 LogSinks.Console?.Log(LogLevel.Error, LogDomain.None, errMsg);
@@ -200,30 +153,23 @@ internal sealed class LogTo
 
     private readonly DomainLogger[] _allLoggers;
 
-        
+
     internal IEnumerable<DomainLogger> All => _allLoggers;
 
-        
+
     internal DomainLogger Database => _allLoggers[0];
 
-        
+
     internal DomainLogger Query => _allLoggers[1];
 
-        
+
     internal DomainLogger Sync => _allLoggers[2];
 
-        
+
     internal DomainLogger Listener => _allLoggers[3];
 
     internal LogTo()
     {
-        var domainStrings = new[] {
-            "DB", "Query", "Sync"
-                #if COUCHBASE_ENTERPRISE
-            , "Listener"
-                #endif
-        };
-
         var domains = new[] {
             LogDomain.Database, LogDomain.Query, LogDomain.Replicator
                 #if COUCHBASE_ENTERPRISE
@@ -232,18 +178,17 @@ internal sealed class LogTo
         };
 
         _allLoggers = new DomainLogger[domains.Length];
-        for(var i = 0; i < domainStrings.Length; i++) {
-            CreateAndAddLogger(domainStrings[i], domains[i], i);
+        for(var i = 0; i < domains.Length; i++) {
+            CreateAndAddLogger(domains[i], i);
         }
     }
 
-    internal LogDomain DomainForString(string domainStr) => 
+    internal LogDomain DomainForString(string domainStr) =>
         DomainMap.GetValueOrDefault(domainStr, LogDomain.Database);
 
-    private void CreateAndAddLogger(string domainStr, LogDomain domain, int index)
+    private void CreateAndAddLogger(LogDomain domain, int index)
     {
-        Debug.Assert(domainStr != null);
-        var logger = new DomainLogger(domainStr, domain);
+        var logger = new DomainLogger(domain);
         _allLoggers[index] = logger;
     }
 }

@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Couchbase.Lite;
@@ -28,6 +29,8 @@ using Couchbase.Lite.DI;
 using Couchbase.Lite.Internal.Logging;
 using Couchbase.Lite.Logging;
 using Couchbase.Lite.Query;
+using Couchbase.Lite.Sync;
+using LiteCore.Interop;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using Xunit;
@@ -39,17 +42,139 @@ public sealed class LogTest(ITestOutputHelper output)
     [Fact]
     public void TestSecureLogStringTagsBySensitivity()
     {
+#if COUCHBASE_ENTERPRISE
         new SecureLogString("doc1", LogMessageSensitivity.UserData).ToString().ShouldBe("<ud>doc1</ud>");
-        new SecureLogString("10.0.0.1", LogMessageSensitivity.SystemData).ToString().ShouldBe("<sd>10.0.0.1</sd>");
+#else
+        new SecureLogString("doc1", LogMessageSensitivity.UserData).ToString().ShouldBe("doc1", "because CE never writes tags");
+#endif
+        new SecureLogString("10.0.0.1", LogMessageSensitivity.SystemData).ToString().ShouldBe("10.0.0.1");
     }
+
+#if COUCHBASE_ENTERPRISE
+    [Fact]
+    public void TestTaggingDefaultsToUserData()
+    {
+        LogSinks.Tagging.ShouldBe(LogTag.UserData);
+    }
+
+    [Fact]
+    public void TestDisablingUserDataTaggingRemovesTags()
+    {
+        var old = LogSinks.Tagging;
+        try {
+            LogSinks.Tagging = LogTag.None;
+            LogSinks.Tagging.ShouldBe(LogTag.None);
+            new SecureLogString("doc1", LogMessageSensitivity.UserData).ToString().ShouldBe("doc1");
+
+            LogSinks.Tagging = LogTag.UserData;
+            new SecureLogString("doc1", LogMessageSensitivity.UserData).ToString().ShouldBe("<ud>doc1</ud>");
+        } finally {
+            LogSinks.Tagging = old;
+        }
+    }
+#endif
 
     [Fact]
     public void TestSecureLogStringTruncatesLongValues()
     {
         var longValue = new string('a', 150);
-        new SecureLogString(longValue, LogMessageSensitivity.UserData).ToString()
-            .ShouldBe($"<ud>{new string('a', 100)}...</ud>");
+#if COUCHBASE_ENTERPRISE
+        var expected = $"<ud>{new string('a', 100)}...</ud>";
+#else
+        var expected = $"{new string('a', 100)}...";
+#endif
+        new SecureLogString(longValue, LogMessageSensitivity.UserData).ToString().ShouldBe(expected);
     }
+
+
+#if COUCHBASE_ENTERPRISE
+    [Fact]
+    public void TestTaggedExceptionTagsOnlyMessages()
+    {
+        Exception exception;
+        try {
+            try {
+                throw new InvalidOperationException("inner secret");
+            } catch (Exception e) {
+                throw new ArgumentException("outer secret", e);
+            }
+        } catch (Exception e) {
+            exception = e;
+        }
+
+        var str = new SecureLogString(exception, LogMessageSensitivity.UserData).ToString();
+        str.ShouldContain("System.ArgumentException: <ud>outer secret</ud>");
+        str.ShouldContain("System.InvalidOperationException: <ud>inner secret</ud>");
+        str.ShouldContain(nameof(TestTaggedExceptionTagsOnlyMessages), customMessage: "because the stack trace stays readable");
+        str.Replace("<ud>outer secret</ud>", "").Replace("<ud>inner secret</ud>", "").ShouldNotContain("secret");
+    }
+
+    [Fact]
+    public void TestLiteCoreExceptionMessageIsNotRetagged()
+    {
+        // LiteCore tags its own text, so a message built from it must not be tagged again
+        var fromLiteCore = new CouchbaseLiteException(LiteCore.Interop.C4ErrorCode.NotFound);
+        var fromManaged = new CouchbaseLiteException(LiteCore.Interop.C4ErrorCode.NotFound, "managed secret");
+
+        var str = new SecureLogString(fromLiteCore, LogMessageSensitivity.UserData).ToString();
+        str.ShouldNotContain("<ud>");
+        str.ShouldContain(fromLiteCore.Message);
+
+        new SecureLogString(fromManaged, LogMessageSensitivity.UserData).ToString().ShouldContain("<ud>managed secret</ud>");
+    }
+
+    [Fact]
+    public void TestTaggedExceptionKeepsNativeErrorCode()
+    {
+        var socketException = new SocketException((int)SocketError.HostNotFound);
+        var str = new SecureLogString(socketException, LogMessageSensitivity.UserData).ToString();
+        str.ShouldContain($"System.Net.Sockets.SocketException ({socketException.NativeErrorCode}): <ud>");
+    }
+
+    [Fact]
+    public unsafe void TestConvertNetworkErrorTagsMessageReplacingLiteCoreMessage()
+    {
+        // The LiteCore UnexpectedError doesn't end the search, so the outer exception's
+        // message replaces LiteCore's and must be tagged
+        var fromLiteCore = new CouchbaseLiteException(C4ErrorCode.UnexpectedError);
+        var outer = new TlsCertificateException("managed secret", C4NetworkErrorCode.TLSCertUntrusted, fromLiteCore);
+
+        C4Error err;
+        Status.ConvertNetworkError(outer, &err);
+        err.domain.ShouldBe(C4ErrorDomain.NetworkDomain);
+        var message = Native.c4error_getMessage(err);
+        message.ShouldNotBeNull();
+        message.ShouldContain("<ud>managed secret</ud>");
+    }
+
+    [Fact]
+    public void TestTagUserDataDoesNotTruncate()
+    {
+        var longValue = new string('a', 150);
+        SecureLogItem.TagUserData(longValue).ShouldBe($"<ud>{longValue}</ud>");
+
+        var old = LogSinks.Tagging;
+        try {
+            LogSinks.Tagging = LogTag.None;
+            SecureLogItem.TagUserData(longValue).ShouldBe(longValue);
+        } finally {
+            LogSinks.Tagging = old;
+        }
+    }
+
+    [Fact]
+    public void TestUntaggedExceptionIsFull()
+    {
+        var old = LogSinks.Tagging;
+        try {
+            LogSinks.Tagging = LogTag.None;
+            var e = new InvalidOperationException("msg");
+            new SecureLogString(e, LogMessageSensitivity.UserData).ToString().ShouldBe(e.ToString());
+        } finally {
+            LogSinks.Tagging = old;
+        }
+    }
+#endif
 
     [Fact]
     public void TestSecureLogStringDoesNotTruncateExceptions()
@@ -62,7 +187,7 @@ public sealed class LogTest(ITestOutputHelper output)
         }
 
         new SecureLogString(exception, LogMessageSensitivity.SystemData).ToString()
-            .ShouldBe($"<sd>{exception}</sd>", "because exceptions keep their full message and stack trace");
+            .ShouldBe(exception.ToString(), "because exceptions keep their full message and stack trace");
     }
 
     [Fact]
