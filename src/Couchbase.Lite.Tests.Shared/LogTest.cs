@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Couchbase.Lite;
@@ -28,6 +29,8 @@ using Couchbase.Lite.DI;
 using Couchbase.Lite.Internal.Logging;
 using Couchbase.Lite.Logging;
 using Couchbase.Lite.Query;
+using Couchbase.Lite.Sync;
+using LiteCore.Interop;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using Xunit;
@@ -118,6 +121,30 @@ public sealed class LogTest(ITestOutputHelper output)
         str.ShouldContain(fromLiteCore.Message);
 
         new SecureLogString(fromManaged, LogMessageSensitivity.UserData).ToString().ShouldContain("<ud>managed secret</ud>");
+    }
+
+    [Fact]
+    public void TestTaggedExceptionKeepsNativeErrorCode()
+    {
+        var socketException = new SocketException((int)SocketError.HostNotFound);
+        var str = new SecureLogString(socketException, LogMessageSensitivity.UserData).ToString();
+        str.ShouldContain($"System.Net.Sockets.SocketException ({socketException.NativeErrorCode}): <ud>");
+    }
+
+    [Fact]
+    public unsafe void TestConvertNetworkErrorTagsMessageReplacingLiteCoreMessage()
+    {
+        // The LiteCore UnexpectedError doesn't end the search, so the outer exception's
+        // message replaces LiteCore's and must be tagged
+        var fromLiteCore = new CouchbaseLiteException(C4ErrorCode.UnexpectedError);
+        var outer = new TlsCertificateException("managed secret", C4NetworkErrorCode.TLSCertUntrusted, fromLiteCore);
+
+        C4Error err;
+        Status.ConvertNetworkError(outer, &err);
+        err.domain.ShouldBe(C4ErrorDomain.NetworkDomain);
+        var message = Native.c4error_getMessage(err);
+        message.ShouldNotBeNull();
+        message.ShouldContain("<ud>managed secret</ud>");
     }
 
     [Fact]

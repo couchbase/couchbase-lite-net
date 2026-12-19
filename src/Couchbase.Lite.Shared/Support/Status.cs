@@ -44,11 +44,11 @@ internal static class Status
                 break;
             }
 
+            var previousMessage = message;
             switch (inner) {
                 case CouchbaseException ce:
                     c4Err = ce.LiteCoreError;
                     message = ce.Message;
-                    messageFromLiteCore = ce.MessageIsFromLiteCore;
                     break;
                 case TlsCertificateException tlse:
                     message = tlse.Message;
@@ -144,6 +144,11 @@ internal static class Status
                         }
 #endif
                     break;
+            }
+
+            // A later (outer) exception can replace the message, so its provenance has to follow it
+            if (!ReferenceEquals(message, previousMessage)) {
+                messageFromLiteCore = inner is CouchbaseException { MessageIsFromLiteCore: true };
             }
         }
 

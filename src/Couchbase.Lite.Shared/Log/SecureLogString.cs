@@ -18,6 +18,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Text;
 
@@ -119,7 +120,13 @@ internal sealed class SecureLogString : SecureLogItem
     private void AppendException(Exception e, StringBuilder sb)
     {
         var message = e is CouchbaseException { MessageIsFromLiteCore: true } ? e.Message : Wrap(e.Message);
-        sb.Append(e.GetType().FullName).Append(": ").Append(message);
+        sb.Append(e.GetType().FullName);
+        if (e is Win32Exception w) {
+            // Win32Exception.ToString() includes this (SocketException derives from it), so keep it here too
+            sb.Append($" ({w.NativeErrorCode})");
+        }
+
+        sb.Append(": ").Append(message);
         if (e is CouchbaseException cbe) {
             sb.Append($" [{cbe.Domain}/{cbe.Error}]");
         }
