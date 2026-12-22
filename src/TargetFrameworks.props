@@ -5,7 +5,7 @@
     <DotNetFrameworkVersion>net472</DotNetFrameworkVersion>
     <MinimumAndroidAPI>24.0</MinimumAndroidAPI>
     <iOSMinimumVersion>15.0</iOSMinimumVersion>
-    <MacCatalystMinimumVersion>15.0</MacCatalystMinimumVersion>
+    <MacCatalystMinimumVersion>17.0</MacCatalystMinimumVersion>
     <WinUIMinimumVersion>10.0.19041.0</WinUIMinimumVersion>
   </PropertyGroup>
   <PropertyGroup Condition=" $(TargetFramework.StartsWith('$(MauiDotNetVersion)-windows')) ">
