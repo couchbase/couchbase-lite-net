@@ -3,6 +3,8 @@
 
   <PropertyGroup>
     <TargetFrameworks>$(DotNetFrameworkVersion);$(ConsoleDotNetVersion)</TargetFrameworks>
+    <!-- Must be explicit: restore ignores package props, so it would not download the apphost pack -->
+    <OutputType>Exe</OutputType>
     <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
